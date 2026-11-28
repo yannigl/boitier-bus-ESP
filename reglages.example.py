@@ -4,5 +4,5 @@
 SSID = "TON_SSID"
 MDP = "TON_MOT_DE_PASSE"
 
-# Adresse "raw" du dossier esp32/ de ton depot, avec la barre oblique finale :
-UPDATE_URL = "https://raw.githubusercontent.com/TON_COMPTE/boitier-bus/main/esp32/"
+# Adresse "raw" de la racine du depot, avec la barre oblique finale :
+UPDATE_URL = "https://raw.githubusercontent.com/yannigl/boitier-bus-ESP/main/"
