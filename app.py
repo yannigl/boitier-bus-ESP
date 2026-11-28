@@ -39,6 +39,17 @@ HC_DEMARRAGE = "https://hc-ping.com/3594795f-86a5-4a04-be77-ba25f734c535"
 PIN_BOUTON = 0                             # bouton BOOT de la carte (appui = niveau bas)
 DUREE_BOUTON = 10 * 60                     # secondes d'allumage apres un appui
 
+# Theme : True = fond blanc / texte noir, False = fond noir / texte blanc
+THEME_CLAIR = True
+if THEME_CLAIR:
+    FOND, TEXTE = lcd.WHITE, lcd.BLACK
+    C_REEL = 0x0400                        # vert fonce : temps reel
+    C_THEO = 0x738E                        # gris fonce : horaire theorique
+    C_DEST = 0x0010                        # bleu fonce : destination
+else:
+    FOND, TEXTE = lcd.BLACK, lcd.WHITE
+    C_REEL, C_THEO, C_DEST = lcd.GREEN, lcd.GREY, lcd.YELLOW
+
 # Correspondance identifiant PRIM -> numero affiche ("Bus 43").
 # Un code absent de la table s'affiche sans etiquette.
 LIGNES = {"C01086": "43"}
@@ -115,7 +126,7 @@ def horloge():
     else:
         txt = "--/-- --:--"
     if txt != _horloge_txt:
-        lcd.text(txt, X_HORLOGE, Y_HORLOGE, lcd.WHITE, lcd.BLACK, 2)
+        lcd.text(txt, X_HORLOGE, Y_HORLOGE, TEXTE, FOND, 2)
         _horloge_txt = txt
 
 
@@ -127,18 +138,18 @@ def temperature(t):
     txt = "--" if t is None else "%d" % round(t)
     if txt == _temp_txt:
         return
-    lcd.fill_rect(0, 296, 150, 24, lcd.BLACK)
-    lcd.text(txt, 8, Y_HORLOGE, lcd.WHITE, lcd.BLACK, 2)
+    lcd.fill_rect(0, 296, 150, 24, FOND)
+    lcd.text(txt, 8, Y_HORLOGE, TEXTE, FOND, 2)
     x = 8 + len(txt) * 16 + 2
     # symbole degre dessine a la main : la police 8x8 n'en a pas
     for dx, dy, w, h in ((2, 0, 4, 2), (0, 2, 2, 4), (6, 2, 2, 4), (2, 6, 4, 2)):
-        lcd.fill_rect(x + dx, Y_HORLOGE + dy, w, h, lcd.WHITE)
-    lcd.text("C", x + 12, Y_HORLOGE, lcd.WHITE, lcd.BLACK, 2)
+        lcd.fill_rect(x + dx, Y_HORLOGE + dy, w, h, TEXTE)
+    lcd.text("C", x + 12, Y_HORLOGE, TEXTE, FOND, 2)
     _temp_txt = txt
 
 
 def efface_corps():
-    lcd.fill_rect(0, H_ENTETE, LARGEUR, NB_LIGNES * H_LIGNE, lcd.BLACK)
+    lcd.fill_rect(0, H_ENTETE, LARGEUR, NB_LIGNES * H_LIGNE, FOND)
     for i in range(NB_LIGNES):
         _quai[i] = None
 
@@ -149,7 +160,7 @@ def message(txt, couleur):
     if _msg == txt:
         return
     efface_corps()
-    lcd.text(txt, 8, 140, couleur, lcd.BLACK, 3)
+    lcd.text(txt, 8, 140, couleur, FOND, 3)
     _msg = txt
 
 
@@ -157,31 +168,31 @@ def ligne(i, p):
     """Dessine le passage p sur la ligne i (ou efface la ligne si p est None)."""
     y = H_ENTETE + i * H_LIGNE
     if p is None:
-        lcd.fill_rect(0, y, LARGEUR, H_LIGNE, lcd.BLACK)
+        lcd.fill_rect(0, y, LARGEUR, H_LIGNE, FOND)
         _quai[i] = None
         return
 
     m = min(p["m"], 99)
     quai = (m == 0)
     # vert = temps reel, gris = horaire theorique
-    couleur = lcd.GREEN if p["r"] else lcd.GREY
+    couleur = C_REEL if p["r"] else C_THEO
 
     # Les deux affichages n'ont pas la meme taille : on efface la cellule
     # quand on passe de l'un a l'autre, pour ne laisser aucun residu.
     if _quai[i] != quai:
-        lcd.fill_rect(0, y, X_DROITE, H_LIGNE, lcd.BLACK)
+        lcd.fill_rect(0, y, X_DROITE, H_LIGNE, FOND)
         _quai[i] = quai
 
     if quai:
-        lcd.text("A L'ARRET", 8, y + 21, couleur, lcd.BLACK, 3)
+        lcd.text("A L'ARRET", 8, y + 21, couleur, FOND, 3)
     else:
-        lcd.text("%2d min" % m, 8, y + 17, couleur, lcd.BLACK, 4)
+        lcd.text("%2d min" % m, 8, y + 17, couleur, FOND, 4)
 
     # Etiquette "Bus 43" seulement si le code de la ligne est dans LIGNES
     num = LIGNES.get(p["l"].strip(":").split(":")[-1])
     etiquette = ("Bus " + num) if num else ""
-    lcd.text("%-8s" % etiquette, X_DROITE, y + 4, lcd.WHITE, lcd.BLACK, 3)
-    lcd.text("%-15s" % p["d"][:15], X_DROITE, y + 36, lcd.YELLOW, lcd.BLACK, 2)
+    lcd.text("%-8s" % etiquette, X_DROITE, y + 4, TEXTE, FOND, 3)
+    lcd.text("%-15s" % p["d"][:15], X_DROITE, y + 36, C_DEST, FOND, 2)
 
 
 def voyant(dernier_ok, age_relais):
@@ -223,17 +234,17 @@ def doit_etre_allume():
 def ecran_on():
     global _allume, _msg, _horloge_txt, _temp_txt, _dernier_ok
     lcd.init(landscape=True, bl=False)
-    lcd.fill(lcd.BLACK)
+    lcd.fill(FOND)
     _msg = None
     _horloge_txt = ""
     _temp_txt = None
     for i in range(NB_LIGNES):
         _quai[i] = None
-    lcd.text(TITRE[:26], 8, 8, lcd.WHITE, lcd.BLACK, 2)
+    lcd.text(TITRE[:26], 8, 8, TEXTE, FOND, 2)
     horloge()
     voyant(_dernier_ok, _age_relais)
     temperature(None)
-    message("Chargement...", lcd.GREY)
+    message("Chargement...", C_THEO)
     lcd.backlight(True)
     _allume = True
 
@@ -276,7 +287,7 @@ def cycle():
         if d.get("err") and not passages:
             message("Relais: erreur PRIM", lcd.ORANGE)
         elif not passages:
-            message("Aucun passage", lcd.GREY)
+            message("Aucun passage", C_THEO)
         else:
             if _msg is not None:           # sortie d'un ecran de message
                 efface_corps()
