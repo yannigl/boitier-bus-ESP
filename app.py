@@ -34,6 +34,8 @@ PERIODE = 15                               # secondes entre deux lectures du rel
 FENETRES = {j: [((7, 30), (8, 15))] for j in range(5)}   # lundi a vendredi
 FENETRES[5] = [((9, 0), (11, 0))]                          # samedi
 FENETRES[6] = [((9, 0), (11, 0))]                          # dimanche
+# Ping healthchecks.io a chaque demarrage de la carte ("" pour desactiver)
+HC_DEMARRAGE = "https://hc-ping.com/3594795f-86a5-4a04-be77-ba25f734c535"
 PIN_BOUTON = 0                             # bouton BOOT de la carte (appui = niveau bas)
 DUREE_BOUTON = 15 * 60                     # secondes d'allumage apres un appui
 
@@ -293,6 +295,24 @@ def cycle():
     gc.collect()
 
 
+def ping_demarrage():
+    """Un ping healthchecks.io par demarrage. True si envoye (ou desactive).
+    HTTPS d'abord, puis HTTP si le TLS echoue sur la carte."""
+    if not HC_DEMARRAGE:
+        return True
+    for url in (HC_DEMARRAGE, "http://" + HC_DEMARRAGE.split("://", 1)[-1]):
+        try:
+            try:
+                r = rq.get(url, timeout=8)
+            except TypeError:              # ancien urequests : pas de timeout
+                r = rq.get(url)
+            r.close()
+            return True
+        except Exception as e:
+            print("Ping demarrage:", type(e).__name__, e)
+    return False
+
+
 def valider_maj():
     """La mise a jour est jugee bonne apres 30 s de fonctionnement sans plantage."""
     global _valide
@@ -316,6 +336,8 @@ def main():
         print("wifi.connect:", e)
 
     debut = time.ticks_ms()
+    ping_fait = False
+    ping_essais = 0
     prochaine_lecture = debut
     derniere_seconde = debut
     ntp_essai = debut
@@ -338,6 +360,9 @@ def main():
                     ntp_essai = time.ticks_add(now, 30000)   # au plus un essai / 30 s
                     if wifi.ensure():
                         maj_heure()
+                if not ping_fait and ping_essais < 5 and wifi.ensure():
+                    ping_essais += 1       # au plus 5 essais, a 1 s d'ecart
+                    ping_fait = ping_demarrage()
                 if not _valide and time.ticks_diff(now, debut) > 30000:
                     valider_maj()
                 if _allume:
