@@ -43,9 +43,7 @@ DUREE_BOUTON = 10 * 60                     # secondes d'allumage apres un appui
 THEME_CLAIR = True
 if THEME_CLAIR:
     FOND, TEXTE = lcd.WHITE, lcd.BLACK
-    C_REEL = 0x0400                        # vert fonce : temps reel
-    C_THEO = 0x738E                        # gris fonce : horaire theorique
-    C_DEST = 0x0010                        # bleu fonce : destination
+    C_REEL = C_THEO = C_DEST = TEXTE       # tout le texte en noir
 else:
     FOND, TEXTE = lcd.BLACK, lcd.WHITE
     C_REEL, C_THEO, C_DEST = lcd.GREEN, lcd.GREY, lcd.YELLOW
