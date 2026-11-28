@@ -37,7 +37,7 @@ FENETRES[6] = [((9, 0), (11, 0))]                          # dimanche
 # Ping healthchecks.io a chaque demarrage de la carte ("" pour desactiver)
 HC_DEMARRAGE = "https://hc-ping.com/3594795f-86a5-4a04-be77-ba25f734c535"
 PIN_BOUTON = 0                             # bouton BOOT de la carte (appui = niveau bas)
-DUREE_BOUTON = 15 * 60                     # secondes d'allumage apres un appui
+DUREE_BOUTON = 10 * 60                     # secondes d'allumage apres un appui
 
 # Correspondance identifiant PRIM -> numero affiche ("Bus 43").
 # Un code absent de la table s'affiche sans etiquette.
