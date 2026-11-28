@@ -74,6 +74,7 @@ LIGNES = (
 
 NB_LIGNES = len(LIGNES)
 LARGEUR = 480
+DX = 30                  # decalage a droite des logos/textes : place pour la pastille de statut
 H_ENTETE = 32
 H_LIGNE = 64                               # 32 (entete) + 4 x 64 + 32 (pied) = 320 pixels
 Y_HORLOGE = 300                            # pied de page : de 288 a 320
@@ -202,16 +203,16 @@ def dessine_statique():
         y = H_ENTETE + i * H_LIGNE
         cy = y + H_LIGNE // 2
         if genre == "bus":
-            rect_arrondi(6, cy - 18, 56, 36, couleur)
-            lcd.text(texte, 10, cy - 12, fg, couleur, 3)
+            rect_arrondi(6 + DX, cy - 18, 56, 36, couleur)
+            lcd.text(texte, 10 + DX, cy - 12, fg, couleur, 3)
         elif genre == "metro":
-            disque(26, cy, 20, couleur)
-            lcd.text(texte, 14, cy - 12, fg, couleur, 3)
+            disque(26 + DX, cy, 20, couleur)
+            lcd.text(texte, 14 + DX, cy - 12, fg, couleur, 3)
         else:                                  # RER
-            rect_arrondi(6, cy - 20, 40, 40, couleur)
-            lcd.text(texte, 14, cy - 12, fg, couleur, 3)
+            rect_arrondi(6 + DX, cy - 20, 40, 40, couleur)
+            lcd.text(texte, 14 + DX, cy - 12, fg, couleur, 3)
         if libelle:
-            lcd.text(libelle, 72, cy - 12, TEXTE, FOND, 3)
+            lcd.text(libelle, 72 + DX, cy - 12, TEXTE, FOND, 3)
         lcd.fill_rect(0, y + H_LIGNE - 1, LARGEUR, 1, GRIS_FIN)
         _cache[i] = None
     _statique = True
@@ -250,22 +251,15 @@ def maj_ligne(i, d):
 
     if ancien is not None and ancien[-1] == statut:
         return
-    if horaires:
-        # pastille entre la destination et les minutes, seulement si ce n'est pas normal
-        lcd.fill_rect(306, cy - 14, 36, 28, FOND)
-        if statut in (1, 2):
-            disque(324, cy, 10, STATUT_COULEUR[statut])
-    else:
-        # ligne de statut seule : rien si tout va bien
-        lcd.fill_rect(72, cy - 12, 340, 24, FOND)
-        lcd.fill_rect(414, cy - 22, 52, 44, FOND)
+    # pastille de statut tout a gauche (gris si le statut est inconnu)
+    couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
+    disque(14, cy, 8, couleur)
+    if not horaires:
+        # ligne de statut seule : le mot n'apparait que si ce n'est pas normal
+        lcd.fill_rect(72 + DX, cy - 12, 300, 24, FOND)
         if statut != 0:
-            if statut in (1, 2):
-                mot, couleur = STATUT_TEXTE[statut], STATUT_COULEUR[statut]
-            else:
-                mot, couleur = "Inconnu", STATUT_INCONNU
-            lcd.text(mot, 72, cy - 12, TEXTE, FOND, 3)
-            disque(440, cy, 18, couleur)
+            lcd.text(STATUT_TEXTE[statut] if statut in (1, 2) else "Inconnu",
+                     72 + DX, cy - 12, TEXTE, FOND, 3)
 
 
 def voyant(dernier_ok, age_relais):
