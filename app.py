@@ -37,6 +37,7 @@ FENETRES[6] = [((9, 0), (11, 0))]                          # dimanche
 # Ping healthchecks.io a chaque demarrage de la carte ("" pour desactiver)
 HC_DEMARRAGE = "https://hc-ping.com/3594795f-86a5-4a04-be77-ba25f734c535"
 PIN_BOUTON = 0                             # bouton BOOT de la carte (appui = niveau bas)
+DUREE_DEMARRAGE = 2 * 60                   # secondes d'allumage a chaque demarrage (0 = aucun)
 DUREE_BOUTON = 10 * 60                     # secondes d'allumage apres un appui
 
 # Theme : True = fond blanc / texte noir, False = fond noir / texte blanc
@@ -338,6 +339,8 @@ def main():
 
     bouton = Pin(PIN_BOUTON, Pin.IN, Pin.PULL_UP)
     appuye = False
+    if DUREE_DEMARRAGE:
+        _force = time.ticks_add(time.ticks_ms(), DUREE_DEMARRAGE * 1000)
     ecran_on()                             # au demarrage : allume le temps de connaitre l'heure
     try:
         wifi.connect()
