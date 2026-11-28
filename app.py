@@ -219,9 +219,9 @@ def dessine_statique():
 
 def boite_minutes(x, cy, m, reel):
     """Carre noir, minutes en jaune (comme sur les ecrans RATP)."""
-    rect_arrondi(x, cy - 28, 56, 36, NOIR)
+    rect_arrondi(x, cy - 18, 56, 36, NOIR)
     txt = "-" if m is None else str(min(m, 99))
-    lcd.text(txt, x + (56 - 24 * len(txt)) // 2, cy - 22,
+    lcd.text(txt, x + (56 - 24 * len(txt)) // 2, cy - 12,
              JAUNE_MIN if reel else JAUNE_THEO, NOIR, 3)
 
 
@@ -248,16 +248,24 @@ def maj_ligne(i, d):
         if ancien is None or ancien[2:4] != contenu[2:4]:
             boite_minutes(416, cy, m[1], r[1])
 
-    if statut is not None or "s" in d or not horaires:
-        if ancien is None or ancien[-1] != statut:
-            couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
-            if horaires:                       # point sous les minutes, a droite
-                disque(440, cy + 20, 7, couleur)
+    if ancien is not None and ancien[-1] == statut:
+        return
+    if horaires:
+        # pastille entre la destination et les minutes, seulement si ce n'est pas normal
+        lcd.fill_rect(306, cy - 14, 36, 28, FOND)
+        if statut in (1, 2):
+            disque(324, cy, 10, STATUT_COULEUR[statut])
+    else:
+        # ligne de statut seule : rien si tout va bien
+        lcd.fill_rect(72, cy - 12, 340, 24, FOND)
+        lcd.fill_rect(414, cy - 22, 52, 44, FOND)
+        if statut != 0:
+            if statut in (1, 2):
+                mot, couleur = STATUT_TEXTE[statut], STATUT_COULEUR[statut]
             else:
-                lcd.fill_rect(72, cy - 12, 288, 24, FOND)
-                lcd.text(STATUT_TEXTE[statut] if statut in (0, 1, 2) else "Inconnu",
-                         72, cy - 12, TEXTE, FOND, 3)
-                disque(440, cy, 18, couleur)
+                mot, couleur = "Inconnu", STATUT_INCONNU
+            lcd.text(mot, 72, cy - 12, TEXTE, FOND, 3)
+            disque(440, cy, 18, couleur)
 
 
 def voyant(dernier_ok, age_relais):
