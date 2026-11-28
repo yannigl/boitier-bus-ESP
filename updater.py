@@ -84,6 +84,32 @@ def _get(base, chemin):
     return data
 
 
+def _telecharge(base, chemin, dest):
+    """Telecharge par petits blocs directement dans le fichier dest (pas de gros
+    bloc memoire) et retourne l'empreinte SHA-256 de ce qui a ete recu."""
+    import gc
+    gc.collect()
+    r = rq.get(base + chemin)
+    try:
+        if r.status_code != 200:
+            raise OSError("HTTP %d pour %s" % (r.status_code, chemin))
+        h = hashlib.sha256()
+        total = 0
+        with open(dest, "wb") as f:
+            while True:
+                bloc = r.raw.read(512)
+                if not bloc:
+                    break
+                total += len(bloc)
+                if total > MAX_OCTETS:
+                    raise OSError("fichier trop gros : " + chemin)
+                h.update(bloc)
+                f.write(bloc)
+        return binascii.hexlify(h.digest()).decode()
+    finally:
+        r.close()
+
+
 def sync():
     """Retourne la liste des fichiers mis a jour ([] si rien a faire)."""
     if _existe("noupdate"):
@@ -109,14 +135,9 @@ def sync():
             if attendu in refus:
                 print("maj : %s ignore (version deja refusee)" % nom)
                 continue
-            data = _get(base, nom)
-            if _hash(data) != attendu:
-                raise OSError("empreinte incorrecte : " + nom)
             a_faire.append(nom)
-            with open(nom + ".new", "wb") as f:
-                f.write(data)
-            if _hash_fichier(nom + ".new") != attendu:
-                raise OSError("ecriture incorrecte : " + nom)
+            if _telecharge(base, nom, nom + ".new") != attendu:
+                raise OSError("empreinte incorrecte : " + nom)
     except Exception:
         for nom in a_faire:
             _supprime(nom + ".new")
