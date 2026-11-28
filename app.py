@@ -219,9 +219,9 @@ def dessine_statique():
 
 def boite_minutes(x, cy, m, reel):
     """Carre noir, minutes en jaune (comme sur les ecrans RATP)."""
-    rect_arrondi(x, cy - 20, 56, 40, NOIR)
+    rect_arrondi(x, cy - 28, 56, 36, NOIR)
     txt = "-" if m is None else str(min(m, 99))
-    lcd.text(txt, x + (56 - 24 * len(txt)) // 2, cy - 12,
+    lcd.text(txt, x + (56 - 24 * len(txt)) // 2, cy - 22,
              JAUNE_MIN if reel else JAUNE_THEO, NOIR, 3)
 
 
@@ -251,8 +251,8 @@ def maj_ligne(i, d):
     if statut is not None or "s" in d or not horaires:
         if ancien is None or ancien[-1] != statut:
             couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
-            if horaires:
-                disque(322, cy, 11, couleur)
+            if horaires:                       # point sous les minutes, a droite
+                disque(440, cy + 20, 7, couleur)
             else:
                 lcd.fill_rect(72, cy - 12, 288, 24, FOND)
                 lcd.text(STATUT_TEXTE[statut] if statut in (0, 1, 2) else "Inconnu",
