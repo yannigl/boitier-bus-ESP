@@ -26,7 +26,7 @@ except ImportError:
 
 # ---- a regler ---------------------------------------------------------
 RELAIS = "http://192.168.1.160:8080/bus"   # IP de la machine qui fait tourner le relais
-TITRE = "Hoche - St Honore"                # 26 caracteres max, sans accents
+TITRE = "Hoche - Ternes - Etoile"          # 26 caracteres max, sans accents
 PERIODE = 15                               # secondes entre deux lectures du relais
 
 # Plages d'allumage (heure de Paris) : jour (0 = lundi ... 6 = dimanche) -> [(debut, fin)]
@@ -40,31 +40,49 @@ PIN_BOUTON = 0                             # bouton BOOT de la carte (appui = ni
 DUREE_DEMARRAGE = 2 * 60                   # secondes d'allumage a chaque demarrage (0 = aucun)
 DUREE_BOUTON = 10 * 60                     # secondes d'allumage apres un appui
 
-# Theme : True = fond blanc / texte noir, False = fond noir / texte blanc
+# Fond blanc, texte noir (mettre False pour un fond noir)
 THEME_CLAIR = True
-if THEME_CLAIR:
-    FOND, TEXTE = lcd.WHITE, lcd.BLACK
-    C_REEL = C_THEO = C_DEST = TEXTE       # tout le texte en noir
-else:
-    FOND, TEXTE = lcd.BLACK, lcd.WHITE
-    C_REEL, C_THEO, C_DEST = lcd.GREEN, lcd.GREY, lcd.YELLOW
+FOND, TEXTE = (lcd.WHITE, lcd.BLACK) if THEME_CLAIR else (lcd.BLACK, lcd.WHITE)
 
-# Correspondance identifiant PRIM -> numero affiche ("Bus 43").
-# Un code absent de la table s'affiche sans etiquette.
-LIGNES = {"C01086": "43"}
+
+def rgb(r, g, b):
+    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+
+
+# Couleurs des lignes (palette Ile-de-France Mobilites)
+ROUGE = rgb(227, 5, 28)
+BLEU = rgb(0, 100, 176)
+JAUNE = rgb(255, 206, 0)
+BLANC, NOIR = lcd.WHITE, lcd.BLACK
+JAUNE_MIN = rgb(255, 206, 0)               # minutes en temps reel
+JAUNE_THEO = rgb(150, 120, 0)              # minutes theoriques (pas de temps reel)
+GRIS_FIN = rgb(200, 200, 200)
+STATUT_COULEUR = (rgb(0, 160, 60), rgb(255, 140, 0), rgb(230, 30, 30))   # normal, perturbe, interrompu
+STATUT_TEXTE = ("Normal", "Perturbe", "Interrompu")
+STATUT_INCONNU = rgb(190, 190, 190)
+
+# Lignes affichees, de haut en bas :
+#   (identifiant du relais, pictogramme, texte du pictogramme, couleur, couleur du texte,
+#    libelle ou None, horaires ?)
+LIGNES = (
+    ("43o", "bus", "43", ROUGE, BLANC, "Bagatelle", True),
+    ("m2", "metro", "2", BLEU, BLANC, "Nation", True),
+    ("m1", "metro", "1", JAUNE, NOIR, None, False),
+    ("a", "rer", "A", ROUGE, BLANC, None, False),
+)
 # -----------------------------------------------------------------------
 
-NB_LIGNES = 4
+NB_LIGNES = len(LIGNES)
 LARGEUR = 480
 H_ENTETE = 32
-H_LIGNE = 66                               # 32 (entete) + 4 x 66 + 24 (pied) = 320 pixels
-Y_HORLOGE = 300                            # pied de page : de 296 a 320
-X_DROITE = 232                             # colonne etiquette + destination
+H_LIGNE = 64                               # 32 (entete) + 4 x 64 + 32 (pied) = 320 pixels
+Y_HORLOGE = 300                            # pied de page : de 288 a 320
 X_HORLOGE = 296                            # "15/11 16:27" : 11 car. x 16 px = 176 px
 X_VOYANT = 462
 
 _msg = None                                # message plein ecran actuellement affiche
-_quai = [None] * NB_LIGNES                 # mode d'affichage precedent de chaque ligne
+_cache = [None] * NB_LIGNES                # dernier contenu dessine de chaque ligne
+_statique = False                          # pictogrammes et libelles dessines ?
 
 _heure_ok = False                          # l'horloge a-t-elle ete reglee par NTP ?
 _synchro_ms = None
@@ -147,10 +165,24 @@ def temperature(t):
     _temp_txt = txt
 
 
+def disque(cx, cy, r, couleur):
+    for dy in range(-r, r + 1):
+        h = int((r * r - dy * dy) ** 0.5)
+        lcd.fill_rect(cx - h, cy + dy, 2 * h + 1, 1, couleur)
+
+
+def rect_arrondi(x, y, w, h, couleur):
+    lcd.fill_rect(x + 3, y, w - 6, h, couleur)
+    lcd.fill_rect(x + 1, y + 1, w - 2, h - 2, couleur)
+    lcd.fill_rect(x, y + 3, w, h - 6, couleur)
+
+
 def efface_corps():
+    global _statique
     lcd.fill_rect(0, H_ENTETE, LARGEUR, NB_LIGNES * H_LIGNE, FOND)
+    _statique = False
     for i in range(NB_LIGNES):
-        _quai[i] = None
+        _cache[i] = None
 
 
 def message(txt, couleur):
@@ -163,35 +195,69 @@ def message(txt, couleur):
     _msg = txt
 
 
-def ligne(i, p):
-    """Dessine le passage p sur la ligne i (ou efface la ligne si p est None)."""
+def dessine_statique():
+    """Pictogrammes, libelles et filets : dessines une fois par affichage."""
+    global _statique
+    for i, (_, genre, texte, couleur, fg, libelle, _) in enumerate(LIGNES):
+        y = H_ENTETE + i * H_LIGNE
+        cy = y + H_LIGNE // 2
+        if genre == "bus":
+            rect_arrondi(6, cy - 18, 56, 36, couleur)
+            lcd.text(texte, 10, cy - 12, fg, couleur, 3)
+        elif genre == "metro":
+            disque(26, cy, 20, couleur)
+            lcd.text(texte, 14, cy - 12, fg, couleur, 3)
+        else:                                  # RER
+            rect_arrondi(6, cy - 20, 40, 40, couleur)
+            lcd.text(texte, 14, cy - 12, fg, couleur, 3)
+        if libelle:
+            lcd.text(libelle, 72, cy - 12, TEXTE, FOND, 3)
+        lcd.fill_rect(0, y + H_LIGNE - 1, LARGEUR, 1, GRIS_FIN)
+        _cache[i] = None
+    _statique = True
+
+
+def boite_minutes(x, cy, m, reel):
+    """Carre noir, minutes en jaune (comme sur les ecrans RATP)."""
+    rect_arrondi(x, cy - 20, 56, 40, NOIR)
+    txt = "-" if m is None else str(min(m, 99))
+    lcd.text(txt, x + (56 - 24 * len(txt)) // 2, cy - 12,
+             JAUNE_MIN if reel else JAUNE_THEO, NOIR, 3)
+
+
+def maj_ligne(i, d):
+    """Met a jour minutes et statut de la ligne i (d : dictionnaire du relais ou None)."""
+    _, genre, _, _, _, libelle, horaires = LIGNES[i]
+    d = d or {}
     y = H_ENTETE + i * H_LIGNE
-    if p is None:
-        lcd.fill_rect(0, y, LARGEUR, H_LIGNE, FOND)
-        _quai[i] = None
+    cy = y + H_LIGNE // 2
+    m = list(d.get("m") or [])
+    r = list(d.get("r") or [])
+    m += [None] * (2 - len(m))
+    r += [0] * (2 - len(r))
+    statut = d.get("s")
+    contenu = (m[0], r[0], m[1], r[1], statut) if horaires else (statut,)
+    if contenu == _cache[i]:
         return
+    ancien = _cache[i]
+    _cache[i] = contenu
 
-    m = min(p["m"], 99)
-    quai = (m == 0)
-    # vert = temps reel, gris = horaire theorique
-    couleur = C_REEL if p["r"] else C_THEO
+    if horaires:
+        if ancien is None or ancien[:2] != contenu[:2]:
+            boite_minutes(352, cy, m[0], r[0])
+        if ancien is None or ancien[2:4] != contenu[2:4]:
+            boite_minutes(416, cy, m[1], r[1])
 
-    # Les deux affichages n'ont pas la meme taille : on efface la cellule
-    # quand on passe de l'un a l'autre, pour ne laisser aucun residu.
-    if _quai[i] != quai:
-        lcd.fill_rect(0, y, X_DROITE, H_LIGNE, FOND)
-        _quai[i] = quai
-
-    if quai:
-        lcd.text("A L'ARRET", 8, y + 21, couleur, FOND, 3)
-    else:
-        lcd.text("%2d min" % m, 8, y + 17, couleur, FOND, 4)
-
-    # Etiquette "Bus 43" seulement si le code de la ligne est dans LIGNES
-    num = LIGNES.get(p["l"].strip(":").split(":")[-1])
-    etiquette = ("Bus " + num) if num else ""
-    lcd.text("%-8s" % etiquette, X_DROITE, y + 4, TEXTE, FOND, 3)
-    lcd.text("%-15s" % p["d"][:15], X_DROITE, y + 36, C_DEST, FOND, 2)
+    if statut is not None or "s" in d or not horaires:
+        if ancien is None or ancien[-1] != statut:
+            couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
+            if horaires:
+                disque(322, cy, 11, couleur)
+            else:
+                lcd.fill_rect(72, cy - 12, 288, 24, FOND)
+                lcd.text(STATUT_TEXTE[statut] if statut in (0, 1, 2) else "Inconnu",
+                         72, cy - 12, TEXTE, FOND, 3)
+                disque(440, cy, 18, couleur)
 
 
 def voyant(dernier_ok, age_relais):
@@ -231,19 +297,20 @@ def doit_etre_allume():
 
 
 def ecran_on():
-    global _allume, _msg, _horloge_txt, _temp_txt, _dernier_ok
+    global _allume, _msg, _horloge_txt, _temp_txt, _dernier_ok, _statique
+    _statique = False
     lcd.init(landscape=True, bl=False)
     lcd.fill(FOND)
     _msg = None
     _horloge_txt = ""
     _temp_txt = None
     for i in range(NB_LIGNES):
-        _quai[i] = None
+        _cache[i] = None
     lcd.text(TITRE[:26], 8, 8, TEXTE, FOND, 2)
     horloge()
     voyant(_dernier_ok, _age_relais)
     temperature(None)
-    message("Chargement...", C_THEO)
+    message("Chargement...", rgb(120, 120, 120))
     lcd.backlight(True)
     _allume = True
 
@@ -278,21 +345,23 @@ def cycle():
             raise OSError("wifi indisponible")
 
         d = lire()
-        passages = d.get("p") or []
         _dernier_ok = time.ticks_ms()
         _age_relais = d.get("age") or 0
         temperature(d.get("temp"))
 
-        if d.get("err") and not passages:
-            message("Relais: erreur PRIM", lcd.ORANGE)
-        elif not passages:
-            message("Aucun passage", C_THEO)
+        rows = d.get("rows")
+        if rows is None:
+            message("Relais a mettre a jour", rgb(255, 140, 0))
+        elif d.get("err") and not any((r.get("m") or r.get("s") is not None)
+                                      for r in rows.values()):
+            message("Relais: erreur PRIM", rgb(255, 140, 0))
         else:
-            if _msg is not None:           # sortie d'un ecran de message
+            if _msg is not None or not _statique:   # sortie d'un ecran de message
                 efface_corps()
                 _msg = None
-            for i in range(NB_LIGNES):
-                ligne(i, passages[i] if i < len(passages) else None)
+                dessine_statique()
+            for i, lg in enumerate(LIGNES):
+                maj_ligne(i, rows.get(lg[0]))
 
     except Exception as e:
         print("Erreur:", type(e).__name__, e)
