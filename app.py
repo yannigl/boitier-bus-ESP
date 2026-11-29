@@ -67,8 +67,8 @@ STATUT_INCONNU = rgb(190, 190, 190)
 LIGNES = (
     ("43o", "bus", "43", ROUGE, BLANC, "Bagatelle", True),
     ("m2", "metro", "2", BLEU, BLANC, "Nation", True),
-    ("m1", "metro", "1", JAUNE, NOIR, None, False),
-    ("a", "rer", "A", ROUGE, BLANC, None, False),
+    ("m1", "metro", "1", JAUNE, NOIR, None, True),
+    ("a", "rer", "A", ROUGE, BLANC, None, True),
 )
 # -----------------------------------------------------------------------
 
@@ -254,9 +254,9 @@ def maj_ligne(i, d):
     # pastille de statut tout a gauche (gris si le statut est inconnu)
     couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
     disque(14, cy, 8, couleur)
-    if not horaires:
-        # ligne de statut seule : le mot n'apparait que si ce n'est pas normal
-        lcd.fill_rect(72 + DX, cy - 12, 300, 24, FOND)
+    if libelle is None:
+        # ligne sans destination : le mot n'apparait que si ce n'est pas normal
+        lcd.fill_rect(72 + DX, cy - 12, 248, 24, FOND)
         if statut != 0:
             lcd.text(STATUT_TEXTE[statut] if statut in (1, 2) else "Inconnu",
                      72 + DX, cy - 12, TEXTE, FOND, 3)
