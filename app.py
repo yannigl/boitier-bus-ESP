@@ -377,20 +377,26 @@ def cycle():
 
 
 def ping_demarrage():
-    """Un ping healthchecks.io par demarrage. True si envoye (ou desactive).
-    HTTPS d'abord, puis HTTP si le TLS echoue sur la carte."""
+    """Un ping healthchecks.io par demarrage. True si le serveur a repondu 200 (ou desactive).
+    HTTPS d'abord, puis HTTP si le TLS echoue ou si la reponse n'est pas 200
+    (une redirection 301 n'est pas suivie par la carte : le ping serait perdu)."""
     if not HC_DEMARRAGE:
         return True
+    import gc
     for url in (HC_DEMARRAGE, "http://" + HC_DEMARRAGE.split("://", 1)[-1]):
         try:
+            gc.collect()
             try:
                 r = rq.get(url, timeout=8)
             except TypeError:              # ancien urequests : pas de timeout
                 r = rq.get(url)
+            code = r.status_code
             r.close()
-            return True
+            print("Ping demarrage:", url.split(":")[0], code)
+            if code == 200:
+                return True
         except Exception as e:
-            print("Ping demarrage:", type(e).__name__, e)
+            print("Ping demarrage:", url.split(":")[0], type(e).__name__, e)
     return False
 
 
