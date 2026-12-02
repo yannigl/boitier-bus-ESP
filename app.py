@@ -289,16 +289,19 @@ def maj_ligne(i, d):
         lcd.text(libelle, 72 + DX, cy - 12, TEXTE, FOND, 3)
     elif statut is None:
         lcd.text("Inconnu", 72 + DX, cy - 12, TEXTE, FOND, 3)
+    else:
+        lcd.text("TOUTES", 72 + DX, cy - 12, TEXTE, FOND, 3)    # ligne sans destination, tout est normal
 
 
 def voyant(dernier_ok, age_relais):
     """Petit carre en haut a droite : fraicheur de la donnee affichee.
-    vert < 90 s, orange < 180 s, rouge au-dela (ou jamais de donnee)."""
+    vert : horaires lus il y a moins d'une minute (70 s : le relais sonde PRIM toutes les 60 s),
+    orange jusqu'a 180 s, rouge au-dela (ou jamais de donnee)."""
     if dernier_ok is None:
         c = lcd.RED
     else:
         s = time.ticks_diff(time.ticks_ms(), dernier_ok) // 1000 + age_relais
-        c = lcd.GREEN if s < 90 else (lcd.ORANGE if s < 180 else lcd.RED)
+        c = lcd.GREEN if s < 70 else (lcd.ORANGE if s < 180 else lcd.RED)
     lcd.fill_rect(X_VOYANT, 8, 16, 16, c)
 
 
@@ -377,7 +380,7 @@ def cycle():
 
         d = lire()
         _dernier_ok = time.ticks_ms()
-        _age_relais = d.get("age") or 0
+        _age_relais = 999 if d.get("age") is None else d.get("age")   # pas de lecture PRIM : rouge
         temperature(d.get("temp"))
 
         rows = d.get("rows")
