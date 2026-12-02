@@ -60,6 +60,7 @@ GRIS_FIN = rgb(200, 200, 200)
 STATUT_COULEUR = (rgb(0, 160, 60), rgb(255, 140, 0), rgb(230, 30, 30))   # normal, perturbe, interrompu
 STATUT_TEXTE = ("Normal", "Perturbe", "Interrompu")
 STATUT_INCONNU = rgb(190, 190, 190)
+GRIS_TXT = rgb(110, 110, 110)
 
 # Lignes affichees, de haut en bas :
 #   (identifiant du relais, pictogramme, texte du pictogramme, couleur, couleur du texte,
@@ -226,9 +227,23 @@ def boite_minutes(x, cy, m, reel):
              JAUNE_MIN if reel else JAUNE_THEO, NOIR, 3)
 
 
+def lignes_texte(t, largeur=15):
+    """Coupe un texte court en 2 lignes au plus, de `largeur` caracteres."""
+    mots, lignes, cur = (t or "").split(), [], ""
+    for m in mots:
+        if cur and len(cur) + 1 + len(m) > largeur:
+            lignes.append(cur)
+            cur = m
+        else:
+            cur = (cur + " " + m) if cur else m
+    if cur:
+        lignes.append(cur)
+    return [l[:largeur] for l in lignes[:2]]
+
+
 def maj_ligne(i, d):
-    """Met a jour minutes et statut de la ligne i (d : dictionnaire du relais ou None)."""
-    _, genre, _, _, _, libelle, horaires = LIGNES[i]
+    """Met a jour minutes, statut et texte de la ligne i (d : dictionnaire du relais ou None)."""
+    _, genre, _, _, _, libelle, _ = LIGNES[i]
     d = d or {}
     y = H_ENTETE + i * H_LIGNE
     cy = y + H_LIGNE // 2
@@ -237,29 +252,43 @@ def maj_ligne(i, d):
     m += [None] * (2 - len(m))
     r += [0] * (2 - len(r))
     statut = d.get("s")
-    contenu = (m[0], r[0], m[1], r[1], statut) if horaires else (statut,)
+    sans_info = 1 if d.get("x") else 0
+    texte = d.get("t") if statut in (1, 2) else None
+    contenu = (m[0], r[0], m[1], r[1], statut, sans_info, texte)
     if contenu == _cache[i]:
         return
     ancien = _cache[i]
     _cache[i] = contenu
 
-    if horaires:
-        if ancien is None or ancien[:2] != contenu[:2]:
+    # minutes (ou "no info" quand le relais n'a pas de donnee fraiche)
+    if sans_info:
+        if ancien is None or not ancien[5]:
+            lcd.fill_rect(348, cy - 20, 132, 40, FOND)
+            lcd.text("no info", 360, cy - 8, GRIS_TXT, FOND, 2)
+    elif ancien is None or ancien[5]:
+        boite_minutes(352, cy, m[0], r[0])
+        boite_minutes(416, cy, m[1], r[1])
+    else:
+        if ancien[:2] != contenu[:2]:
             boite_minutes(352, cy, m[0], r[0])
-        if ancien is None or ancien[2:4] != contenu[2:4]:
+        if ancien[2:4] != contenu[2:4]:
             boite_minutes(416, cy, m[1], r[1])
 
-    if ancien is not None and ancien[-1] == statut:
+    # pastille de statut a gauche + colonne destination (ou texte de la perturbation)
+    if ancien is not None and ancien[4] == statut and ancien[6] == texte:
         return
-    # pastille de statut tout a gauche (gris si le statut est inconnu)
     couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
     disque(14, cy, 8, couleur)
-    if libelle is None:
-        # ligne sans destination : le mot n'apparait que si ce n'est pas normal
-        lcd.fill_rect(72 + DX, cy - 12, 248, 24, FOND)
-        if statut != 0:
-            lcd.text(STATUT_TEXTE[statut] if statut in (1, 2) else "Inconnu",
-                     72 + DX, cy - 12, TEXTE, FOND, 3)
+    lcd.fill_rect(72 + DX, cy - 18, 250, 36, FOND)
+    if texte:
+        ls = lignes_texte(texte)
+        y0 = cy - 8 if len(ls) == 1 else cy - 18
+        for k, l in enumerate(ls):
+            lcd.text(l, 72 + DX, y0 + 19 * k, TEXTE, FOND, 2)
+    elif libelle:
+        lcd.text(libelle, 72 + DX, cy - 12, TEXTE, FOND, 3)
+    elif statut is None:
+        lcd.text("Inconnu", 72 + DX, cy - 12, TEXTE, FOND, 3)
 
 
 def voyant(dernier_ok, age_relais):
