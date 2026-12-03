@@ -275,9 +275,13 @@ def maj_ligne(i, d):
             boite_minutes(416, cy, m[1], r[1])
 
     # pastille de statut a gauche + colonne destination (ou texte de la perturbation)
-    if ancien is not None and ancien[4] == statut and ancien[6] == texte:
+    if ancien is not None and ancien[4] == statut and ancien[6] == texte and ancien[5] == sans_info:
         return
-    couleur = STATUT_COULEUR[statut] if statut in (0, 1, 2) else STATUT_INCONNU
+    # sans horaires et sans perturbation connue : pastille grise, pas verte
+    if statut in (1, 2) or (statut == 0 and not sans_info):
+        couleur = STATUT_COULEUR[statut]
+    else:
+        couleur = STATUT_INCONNU
     disque(14, cy, 8, couleur)
     lcd.fill_rect(72 + DX, cy - 18, 250, 36, FOND)
     if texte:
