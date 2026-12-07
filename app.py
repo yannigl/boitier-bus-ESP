@@ -254,7 +254,8 @@ def maj_ligne(i, d):
     statut = d.get("s")
     sans_info = 1 if d.get("x") else 0
     texte = d.get("t") if statut in (1, 2) else None
-    contenu = (m[0], r[0], m[1], r[1], statut, sans_info, texte)
+    non_conf = 1 if d.get("nc") else 0
+    contenu = (m[0], r[0], m[1], r[1], statut, sans_info, texte, non_conf)
     if contenu == _cache[i]:
         return
     ancien = _cache[i]
@@ -275,10 +276,11 @@ def maj_ligne(i, d):
             boite_minutes(416, cy, m[1], r[1])
 
     # pastille de statut a gauche + colonne destination (ou texte de la perturbation)
-    if ancien is not None and ancien[4] == statut and ancien[6] == texte and ancien[5] == sans_info:
+    if ancien is not None and ancien[4] == statut and ancien[6] == texte and ancien[5] == sans_info and ancien[7] == non_conf:
         return
-    # sans horaires et sans perturbation connue : pastille grise, pas verte
-    if statut in (1, 2) or (statut == 0 and not sans_info):
+    # horaires en panne (PRIM) et rien d'anormal connu : pastille grise ; ligne pas encore
+    # configuree : le statut du trafic suffit, donc verte
+    if statut in (1, 2) or (statut == 0 and (not sans_info or non_conf)):
         couleur = STATUT_COULEUR[statut]
     else:
         couleur = STATUT_INCONNU
