@@ -7,12 +7,19 @@
 # demarrage ecrase tes modifications), puis ouvrir ce fichier et F5.
 
 import gc
+import sys
 import time
 
 from machine import Pin
 
 import lcd
 import wifi
+
+try:
+    import touch                           # ecran tactile (optionnel)
+except Exception as _e:
+    touch = None
+    print("touch:", _e)
 
 try:
     import ntptime
@@ -95,6 +102,9 @@ _allume = False                            # l'ecran est-il allume ?
 _force = None                              # ticks_ms de fin d'allumage force par le bouton
 _dernier_ok = None                         # ticks_ms de la derniere lecture reussie
 _age_relais = 0
+_page = None                               # indice de la ligne dont la page detail est ouverte
+_page_fin = None                           # ticks_ms du retour automatique a la liste
+_detail = None                             # module detail (charge a la demande)
 
 
 # ---------------------------------------------------------------- heure
@@ -336,10 +346,10 @@ def doit_etre_allume():
     return False
 
 
-def ecran_on():
-    global _allume, _msg, _horloge_txt, _temp_txt, _dernier_ok, _statique
+def redessine_liste():
+    """Repeint l'ecran de la liste (entete, date, voyant, message de chargement)."""
+    global _msg, _horloge_txt, _temp_txt, _statique
     _statique = False
-    lcd.init(landscape=True, bl=False)
     lcd.fill(FOND)
     _msg = None
     _horloge_txt = ""
@@ -351,6 +361,13 @@ def ecran_on():
     voyant(_dernier_ok, _age_relais)
     temperature(None)
     message("Chargement...", rgb(120, 120, 120))
+
+
+def ecran_on():
+    global _allume, _page
+    _page = None
+    lcd.init(landscape=True, bl=False)
+    redessine_liste()
     lcd.backlight(True)
     _allume = True
 
@@ -414,6 +431,46 @@ def cycle():
     gc.collect()
 
 
+def ouvre_detail(i, now):
+    """Ouvre la page de la ligne i (appui sur une ligne de la liste)."""
+    global _page, _page_fin, _detail
+    try:
+        if _detail is None:
+            import detail as _d
+            _detail = _d
+        _page = i
+        _page_fin = time.ticks_add(now, _detail.DELAI_RETOUR * 1000)
+        _detail.ouvrir(sys.modules[__name__], i)
+    except Exception as e:
+        print("detail:", type(e).__name__, e)
+        _page = None
+        redessine_liste()
+
+
+def ferme_detail():
+    global _page
+    _page = None
+    redessine_liste()
+
+
+def cycle_detail():
+    """Lecture du relais pour la page detail ; met aussi a jour le voyant."""
+    global _dernier_ok, _age_relais
+    A = sys.modules[__name__]
+    try:
+        if not wifi.ensure():
+            raise OSError("wifi indisponible")
+        d = _detail.lire(A, LIGNES[_page][0])
+        _dernier_ok = time.ticks_ms()
+        _age_relais = 999 if d.get("age") is None else d.get("age")
+        _detail.dessine(A, d)
+    except Exception as e:
+        print("Erreur detail:", type(e).__name__, e)
+        _detail.erreur(A)
+    voyant(_dernier_ok, _age_relais)
+    gc.collect()
+
+
 def ping_demarrage():
     """Un ping healthchecks.io par demarrage. True si le serveur a repondu 200 (ou desactive).
     HTTPS d'abord, puis HTTP si le TLS echoue ou si la reponse n'est pas 200
@@ -466,6 +523,7 @@ def main():
     ping_fait = False
     ping_essais = 0
     prochaine_lecture = debut
+    prochain_detail = debut
     derniere_seconde = debut
     ntp_essai = debut
 
@@ -496,6 +554,27 @@ def main():
                     horloge()
                     voyant(_dernier_ok, _age_relais)
 
+            # ecran tactile : un appui allume l'ecran, ouvre la page d'une ligne ou revient
+            if touch is not None:
+                p = touch.appui()
+                if p is not None:
+                    if not _allume:
+                        _force = time.ticks_add(now, DUREE_BOUTON * 1000)
+                        print("Toucher : allume %d min" % (DUREE_BOUTON // 60))
+                    elif _page is not None:
+                        ferme_detail()
+                        prochaine_lecture = now
+                    else:
+                        i = (p[1] - H_ENTETE) // H_LIGNE
+                        if 0 <= i < NB_LIGNES and p[1] >= H_ENTETE and _statique:
+                            ouvre_detail(i, now)
+                            prochain_detail = now
+                            if _force is not None:      # lire la ligne ne doit pas eteindre l'ecran
+                                _force = time.ticks_add(now, DUREE_BOUTON * 1000)
+            if _page is not None and time.ticks_diff(now, _page_fin) >= 0:
+                ferme_detail()                 # retour automatique apres DELAI_RETOUR s
+                prochaine_lecture = now
+
             veut = doit_etre_allume()
             if veut and not _allume:
                 ecran_on()
@@ -503,7 +582,11 @@ def main():
             elif _allume and not veut:
                 ecran_off()
 
-            if _allume and time.ticks_diff(now, prochaine_lecture) >= 0:
+            if _allume and _page is not None:
+                if time.ticks_diff(now, prochain_detail) >= 0:
+                    cycle_detail()
+                    prochain_detail = time.ticks_add(time.ticks_ms(), _detail.PERIODE_DETAIL * 1000)
+            elif _allume and time.ticks_diff(now, prochaine_lecture) >= 0:
                 cycle()
                 prochaine_lecture = time.ticks_add(time.ticks_ms(), PERIODE * 1000)
         except Exception as e:

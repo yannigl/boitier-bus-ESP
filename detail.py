@@ -1,0 +1,123 @@
+# detail.py - page d'une ligne (appui sur une ligne de l'ecran) : prochains departs dans les
+# deux sens, avec la destination de chaque passage. Charge a la demande par app.py.
+
+import time
+
+PERIODE_DETAIL = 10          # secondes entre deux lectures du relais
+DELAI_RETOUR = 45            # secondes sans appui avant le retour a la liste
+
+_ABREV = (("SAINT-", "ST-"), ("SAINT ", "ST "), ("PORTE ", "PTE "), ("CHARLES DE GAULLE", "CDG"),
+          ("MARNE LA VALLEE", "MLV"), ("GARE DU NORD", "GARE NORD"), ("GARE DE ", "GARE "),
+          (" - ", "-"), (" DE ", " "), (" DU ", " "), (" LA ", " "), (" LE ", " "), (" DES ", " "))
+_dernier = None              # derniere donnee dessinee (pour ne redessiner que si elle change)
+
+
+def court(d):
+    """Destination raccourcie pour tenir en 11 caracteres."""
+    d = (d or "").upper()
+    for a, b in _ABREV:
+        d = d.replace(a, b)
+    return d[:11]
+
+
+def _logo(A, i):
+    lcd = A.lcd
+    _, genre, texte, couleur, fg, _, _ = A.LIGNES[i]
+    cy = 22
+    if genre == "bus":
+        A.rect_arrondi(8, cy - 18, 56, 36, couleur)
+        lcd.text(texte, 12, cy - 12, fg, couleur, 3)
+    elif genre == "metro":
+        A.disque(28, cy, 20, couleur)
+        lcd.text(texte, 16, cy - 12, fg, couleur, 3)
+    else:
+        A.rect_arrondi(8, cy - 20, 40, 40, couleur)
+        lcd.text(texte, 16, cy - 12, fg, couleur, 3)
+    return 76 if genre != "rer" else 60
+
+
+NOMS = {"bus": "Bus ", "metro": "Metro ", "rer": "RER "}
+
+
+def ouvrir(A, i):
+    """Dessine le cadre de la page de la ligne i."""
+    global _dernier
+    lcd = A.lcd
+    _dernier = None
+    lcd.fill_rect(0, 0, 458, 320, A.FOND)            # tout sauf le voyant (x >= 462)
+    lcd.fill_rect(458, 28, 22, 292, A.FOND)
+    x = _logo(A, i)
+    _, genre, texte, _, _, _, _ = A.LIGNES[i]
+    lcd.text(NOMS[genre] + texte, x, 14, A.TEXTE, A.FOND, 2)
+    lcd.fill_rect(0, 44, 480, 1, A.GRIS_FIN)
+    lcd.fill_rect(239, 46, 1, 234, A.GRIS_FIN)
+    lcd.fill_rect(0, 282, 480, 1, A.GRIS_FIN)
+    lcd.text("Toucher : retour", 8, 300, A.GRIS_TXT, A.FOND, 2)
+    A._horloge_txt = ""                              # force le redessin de la date/heure
+    A.horloge()
+
+
+def lire(A, ident):
+    url = A.RELAIS.rsplit("/", 1)[0] + "/ligne?id=" + ident
+    try:
+        r = A.rq.get(url, timeout=8)
+    except TypeError:
+        r = A.rq.get(url)
+    try:
+        if r.status_code != 200:
+            raise OSError("HTTP %d" % r.status_code)
+        return r.json()
+    finally:
+        r.close()
+
+
+def _colonne(A, x0, sens):
+    lcd = A.lcd
+    lcd.fill_rect(x0, 46, 239, 234, A.FOND)
+    nom = (sens.get("n") or "")[:13]
+    lcd.text(">" + nom, x0 + 8, 50, A.TEXTE, A.FOND, 2)
+    lcd.fill_rect(x0 + 6, 70, 228, 1, A.GRIS_FIN)
+    if sens.get("x"):
+        lcd.text("no info", x0 + 62, 150, A.GRIS_TXT, A.FOND, 2)
+        return
+    ps = sens.get("p") or []
+    if not ps:
+        lcd.text("Aucun depart", x0 + 22, 150, A.GRIS_TXT, A.FOND, 2)
+        return
+    for k, p in enumerate(ps[:5]):
+        y = 76 + k * 40
+        A.rect_arrondi(x0 + 4, y, 50, 34, A.NOIR)
+        m = str(min(p.get("m", 0), 99))
+        lcd.text(m, x0 + 4 + (50 - 24 * len(m)) // 2, y + 5,
+                 A.JAUNE_MIN if p.get("r") else A.JAUNE_THEO, A.NOIR, 3)
+        lcd.text(court(p.get("d")), x0 + 58, y + 9, A.TEXTE, A.FOND, 2)
+
+
+def dessine(A, d):
+    """Redessine les deux colonnes et le statut si les donnees ont change."""
+    global _dernier
+    lcd = A.lcd
+    if d == _dernier:
+        return
+    _dernier = d
+    sens = d.get("sens") or []
+    for k in range(2):
+        _colonne(A, k * 240, sens[k] if k < len(sens) else {"n": "", "x": 1})
+    # statut du trafic : a droite du nom de la ligne
+    lcd.fill_rect(200, 4, 256, 36, A.FOND)
+    st = d.get("s")
+    if st in (1, 2):
+        A.disque(214, 22, 8, A.STATUT_COULEUR[st])
+        ls = A.lignes_texte(d.get("t") or A.STATUT_TEXTE[st], 14)
+        for k, l in enumerate(ls):
+            lcd.text(l, 232, 6 + 18 * k if len(ls) > 1 else 14, A.TEXTE, A.FOND, 2)
+    elif st == 0:
+        A.disque(214, 22, 8, A.STATUT_COULEUR[0])
+        lcd.text("Trafic normal", 232, 14, A.TEXTE, A.FOND, 2)
+
+
+def erreur(A):
+    global _dernier
+    _dernier = None
+    A.lcd.fill_rect(0, 46, 480, 234, A.FOND)
+    A.lcd.text("Relais injoignable", 100, 150, A.lcd.RED, A.FOND, 2)

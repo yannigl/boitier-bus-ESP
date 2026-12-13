@@ -1,7 +1,9 @@
 {
   "files": {
-    "app.py": "ea178bc1583389cfd14008cf56f71864bf64ea53eaf843011dd6f8529eba6931",
+    "app.py": "4fcbe21350c851953db3e4c00d934cadd6b816c52075622720e30f226145c8a2",
+    "detail.py": "522d2515a8d249b9da0c77cab97c926d3afeda32db6e3253f0580adc8d74a87b",
     "lcd.py": "c7e3cc0308646a8cd21ef87eb2d30bc6dd0b0e83924b1c3013a91aed738c9706",
+    "touch.py": "97efb116a315eed3e0a7a1b415bfbc788d8bd45eda0332f42e494576f2d7f3ba",
     "wifi.py": "f984c6cf0924188500a1312cb5a322c3779f8ba3eb5049f3e16f789beda29201"
   }
 }
