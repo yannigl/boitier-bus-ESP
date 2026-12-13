@@ -116,8 +116,12 @@ def dessine(A, d):
         lcd.text("Trafic normal", 232, 14, A.TEXTE, A.FOND, 2)
 
 
-def erreur(A):
+def erreur(A, motif=""):
+    """Page sans donnees : dit pourquoi (HTTP 404 = relais pas a jour, sinon reseau)."""
     global _dernier
     _dernier = None
     A.lcd.fill_rect(0, 46, 480, 234, A.FOND)
-    A.lcd.text("Relais injoignable", 100, 150, A.lcd.RED, A.FOND, 2)
+    A.lcd.text("Pas de donnees", 120, 130, A.lcd.RED, A.FOND, 2)
+    A.lcd.text(str(motif)[:28], 16, 170, A.GRIS_TXT, A.FOND, 2)
+    if "404" in str(motif):
+        A.lcd.text("Redemarrer le relais", 76, 210, A.GRIS_TXT, A.FOND, 2)

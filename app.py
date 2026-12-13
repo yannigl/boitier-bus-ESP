@@ -468,7 +468,7 @@ def cycle_detail():
         _detail.dessine(A, d)
     except Exception as e:
         print("Erreur detail:", type(e).__name__, e)
-        _detail.erreur(A)
+        _detail.erreur(A, "%s %s" % (type(e).__name__, e))
     voyant(_dernier_ok, _age_relais)
     gc.collect()
 
