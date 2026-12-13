@@ -58,6 +58,7 @@ def rgb(r, g, b):
 
 # Couleurs des lignes (palette Ile-de-France Mobilites)
 ROUGE = rgb(227, 5, 28)
+VERT_M6 = rgb(110, 202, 151)
 BLEU = rgb(0, 100, 176)
 JAUNE = rgb(255, 206, 0)
 BLANC, NOIR = lcd.WHITE, lcd.BLACK
@@ -76,6 +77,7 @@ LIGNES = (
     ("43o", "bus", "43", ROUGE, BLANC, "Bagatelle", True),
     ("m2", "metro", "2", BLEU, BLANC, "Nation", True),
     ("m1", "metro", "1", JAUNE, NOIR, None, True),
+    ("m6", "metro", "6", VERT_M6, NOIR, "Nation", True),
     ("a", "rer", "A", ROUGE, BLANC, None, True),
 )
 # -----------------------------------------------------------------------
@@ -84,8 +86,8 @@ NB_LIGNES = len(LIGNES)
 LARGEUR = 480
 DX = 30                  # decalage a droite des logos/textes : place pour la pastille de statut
 H_ENTETE = 32
-H_LIGNE = 64                               # 32 (entete) + 4 x 64 + 32 (pied) = 320 pixels
-Y_HORLOGE = 300                            # pied de page : de 288 a 320
+H_LIGNE = 51                               # 32 (entete) + 5 x 51 + 33 (pied) = 320 pixels
+Y_HORLOGE = 300                            # pied de page : de 287 a 320
 X_HORLOGE = 296                            # "15/11 16:27" : 11 car. x 16 px = 176 px
 X_VOYANT = 462
 

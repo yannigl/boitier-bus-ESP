@@ -101,8 +101,8 @@ def dessine(A, d):
         return
     _dernier = d
     sens = d.get("sens") or []
-    for k in range(2):
-        _colonne(A, k * 240, sens[k] if k < len(sens) else {"n": "", "x": 1})
+    for k in range(min(2, len(sens))):
+        _colonne(A, k * 240, sens[k])
     # statut du trafic : a droite du nom de la ligne
     lcd.fill_rect(200, 4, 256, 36, A.FOND)
     st = d.get("s")
