@@ -4,6 +4,7 @@
 import time
 
 PERIODE_DETAIL = 10          # secondes entre deux lectures du relais
+NB_LIGNES_DETAIL = 8        # departs affiches par sens (le relais en envoie davantage)
 DELAI_RETOUR = 45            # secondes sans appui avant le retour a la liste
 
 _ABREV = (("SAINT-", "ST-"), ("SAINT ", "ST "), ("PORTE ", "PTE "), ("CHARLES DE GAULLE", "CDG"),
@@ -84,13 +85,15 @@ def _colonne(A, x0, sens):
     if not ps:
         lcd.text("Aucun depart", x0 + 22, 150, A.GRIS_TXT, A.FOND, 2)
         return
-    for k, p in enumerate(ps[:5]):
-        y = 76 + k * 40
-        A.rect_arrondi(x0 + 4, y, 50, 34, A.NOIR)
+    for k, p in enumerate(ps[:NB_LIGNES_DETAIL]):
+        y = 74 + k * 26
+        A.rect_arrondi(x0 + 4, y, 40, 23, A.NOIR)
         m = str(min(p.get("m", 0), 99))
-        lcd.text(m, x0 + 4 + (50 - 24 * len(m)) // 2, y + 5,
-                 A.JAUNE_MIN if p.get("r") else A.JAUNE_THEO, A.NOIR, 3)
-        lcd.text(court(p.get("d")), x0 + 58, y + 9, A.TEXTE, A.FOND, 2)
+        lcd.text(m, x0 + 4 + (40 - 16 * len(m)) // 2, y + 4,
+                 A.JAUNE_MIN if p.get("r") else A.JAUNE_THEO, A.NOIR, 2)
+        lcd.text(court(p.get("d")), x0 + 50, y + 4, A.TEXTE, A.FOND, 2)
+    if len(ps) > NB_LIGNES_DETAIL:
+        lcd.text("+%d" % (len(ps) - NB_LIGNES_DETAIL), x0 + 200, 50, A.GRIS_TXT, A.FOND, 2)
 
 
 def dessine(A, d):
