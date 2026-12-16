@@ -554,7 +554,10 @@ def main():
                 if not _valide and time.ticks_diff(now, debut) > 30000:
                     valider_maj()
                 if _allume:
-                    horloge()
+                    if _page is None:
+                        horloge()
+                    else:
+                        _detail.horloge(A)
                     voyant(_dernier_ok, _age_relais)
 
             # ecran tactile : un appui allume l'ecran, ouvre la page d'une ligne ou revient

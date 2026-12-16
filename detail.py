@@ -53,9 +53,24 @@ def ouvrir(A, i):
     lcd.fill_rect(0, 44, 480, 1, A.GRIS_FIN)
     lcd.fill_rect(239, 46, 1, 234, A.GRIS_FIN)
     lcd.fill_rect(0, 282, 480, 1, A.GRIS_FIN)
-    lcd.text("Toucher : retour", 8, 300, A.GRIS_TXT, A.FOND, 2)
-    A._horloge_txt = ""                              # force le redessin de la date/heure
-    A.horloge()
+    lcd.text("Toucher : retour", 8, 304, A.GRIS_TXT, A.FOND, 1)
+    horloge(A, True)
+
+
+_h_txt = ""
+
+
+def horloge(A, force=False):
+    """Heure courante a la seconde, en bas a droite de la page (heure de la carte)."""
+    global _h_txt
+    if A._heure_ok:
+        t = A.heure_locale()
+        txt = "%02d:%02d:%02d" % (t[3], t[4], t[5])
+    else:
+        txt = "--:--:--"
+    if force or txt != _h_txt:
+        A.lcd.text(txt, 330, 300, A.TEXTE, A.FOND, 2)
+        _h_txt = txt
 
 
 def lire(A, ident):
@@ -87,11 +102,14 @@ def _colonne(A, x0, sens):
         return
     for k, p in enumerate(ps[:NB_LIGNES_DETAIL]):
         y = 74 + k * 26
-        A.rect_arrondi(x0 + 4, y, 40, 23, A.NOIR)
-        m = str(min(p.get("m", 0), 99))
-        lcd.text(m, x0 + 4 + (40 - 16 * len(m)) // 2, y + 4,
+        A.rect_arrondi(x0 + 4, y, 134, 23, A.NOIR)
+        h = p.get("h")
+        if not h:                                   # relais ancien : repli sur les minutes
+            h = "%d min" % p.get("m", 0)
+        h = str(h)[:8]
+        lcd.text(h, x0 + 4 + (134 - 16 * len(h)) // 2, y + 4,
                  A.JAUNE_MIN if p.get("r") else A.JAUNE_THEO, A.NOIR, 2)
-        lcd.text(court(p.get("d")), x0 + 50, y + 4, A.TEXTE, A.FOND, 2)
+        lcd.text(court(p.get("d")), x0 + 144, y + 8, A.TEXTE, A.FOND, 1)
     if len(ps) > NB_LIGNES_DETAIL:
         lcd.text("+%d" % (len(ps) - NB_LIGNES_DETAIL), x0 + 200, 50, A.GRIS_TXT, A.FOND, 2)
 
